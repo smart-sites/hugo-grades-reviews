@@ -1,0 +1,21 @@
+{{- /*
+  Shows a Grades.com review widget.
+    {{< grades-reviews WIDGET_ID >}}
+    {{< grades-reviews type="carousel" key="gk_pub_..." theme="dark" >}}
+  Writes one empty element and, once per page, the loader script that fills it.
+*/ -}}
+{{- $settings := dict -}}
+{{- if .IsNamedParams -}}
+  {{- $settings = .Params -}}
+{{- else -}}
+  {{- with .Get 0 -}}{{- $settings = dict "widget" . -}}{{- end -}}
+{{- end -}}
+{{- $config := site.Params.gradesReviews | default dict -}}
+{{- if and $config.widget (not (or (index $settings "widget") (index $settings "key"))) -}}
+  {{- $settings = merge $settings (dict "widget" $config.widget) -}}
+{{- end -}}
+{{- partial "grades-reviews/widget.html" $settings -}}
+{{- if and (ne $config.loader false) (not (.Page.Store.Get "gradesReviewsLoader")) -}}
+  {{- .Page.Store.Set "gradesReviewsLoader" true -}}
+  {{- partial "grades-reviews/loader.html" . -}}
+{{- end -}}

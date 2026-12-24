@@ -1,0 +1,46 @@
+{{- /*
+  The Grades.com widget element. Call it with a dict of settings:
+    {{ partial "grades-reviews/widget.html" (dict "widget" "WIDGET_ID") }}
+    {{ partial "grades-reviews/widget.html" (dict "type" "carousel" "key" "gk_pub_..." "theme" "dark") }}
+  Add the loader once per page: {{ partial "grades-reviews/loader.html" . }}
+*/ -}}
+{{- $settings := . -}}
+{{- $widget := "" -}}
+{{- $key := "" -}}
+{{- $type := "" -}}
+{{- $extra := dict -}}
+{{- range $name, $value := $settings -}}
+  {{- $name = lower (replace (replaceRE `([a-z0-9])([A-Z])` "$1-$2" (string $name)) "_" "-") -}}
+  {{- if eq $name "widget" -}}{{- $widget = string $value -}}
+  {{- else if in (slice "key" "publishable-key") $name -}}{{- $key = string $value -}}
+  {{- else if eq $name "type" -}}{{- $type = string $value -}}
+  {{- else if and (ne $value false) (ne (string $value) "") (ne (string $value) "false") -}}
+    {{- if and (findRE `^[a-z][a-z0-9-]{0,40}$` $name) (le (len (string $value)) 500) -}}
+      {{- $extra = merge $extra (dict $name (string $value)) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- /* A value starting with gk_ is a publishable key rather than a saved widget id. */ -}}
+{{- if and (hasPrefix $widget "gk_") (not $key) -}}{{- $key = $widget -}}{{- $widget = "" -}}{{- end -}}
+{{- if and (not $widget) (not $key) -}}
+  {{- errorf "Grades.com reviews: give a widget id ({{< grades-reviews WIDGET_ID >}}) or a publishable key (key=\"gk_pub_...\")." -}}
+{{- else -}}
+  {{- if not $type -}}{{- $type = cond (ne $widget "") "saved" "carousel" -}}{{- end -}}
+  {{- if not (findRE `^[a-z]{1,30}$` $type) -}}
+    {{- errorf "Grades.com reviews: %q is not a widget type such as \"carousel\"." $type -}}
+  {{- else if and $widget (not (findRE `^[A-Za-z0-9_-]{1,120}$` $widget)) -}}
+    {{- errorf "Grades.com reviews: the widget %q has characters a widget id never has." $widget -}}
+  {{- else if and $key (not (findRE `^[A-Za-z0-9_-]{1,120}$` $key)) -}}
+    {{- errorf "Grades.com reviews: the key %q has characters a key never has." $key -}}
+  {{- else -}}
+    {{- /* The rating pill sits inside a line of text. */ -}}
+    {{- $tag := cond (eq $type "pill") "span" "div" -}}
+    {{- $html := printf `<%s class="grades-widget" data-grades-widget="%s"` $tag $type -}}
+    {{- with $key -}}{{- $html = printf `%s data-key="%s"` $html (. | htmlEscape) -}}{{- end -}}
+    {{- with $widget -}}{{- $html = printf `%s data-widget-id="%s"` $html (. | htmlEscape) -}}{{- end -}}
+    {{- range $name, $value := $extra -}}
+      {{- $html = printf `%s data-%s="%s"` $html $name ($value | htmlEscape) -}}
+    {{- end -}}
+    {{- printf `%s></%s>` $html $tag | safeHTML -}}
+  {{- end -}}
+{{- end -}}

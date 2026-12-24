@@ -1,0 +1,54 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        hugo: ['0.123.0', 'latest']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: hugo-grades-reviews
+      - uses: peaceiris/actions-hugo@v3
+        with:
+          hugo-version: ${{ matrix.hugo }}
+          extended: true
+      - run: hugo --source hugo-grades-reviews/exampleSite
+      - name: The widgets and one loader script are in the page
+        working-directory: hugo-grades-reviews/exampleSite/public
+        run: |
+          set -eux
+          cat index.html
+          grep -F '<div class="grades-widget" data-grades-widget="saved" data-widget-id="SAVED_WIDGET_ID"></div>' index.html
+          grep -F '<div class="grades-widget" data-grades-widget="grid" data-key="gk_pub_example" data-show-rating-word="true" data-theme="dark"></div>' index.html
+          grep -F '<span class="grades-widget" data-grades-widget="pill" data-key="gk_pub_example"></span>' index.html
+          test "$(grep -o 'https://app.grades.com/embed/widget.js' index.html | wc -l)" = "1"
+          ! grep -F 'app.grades.com' plain/index.html
+      - name: A shortcode without a widget fails the build
+        working-directory: hugo-grades-reviews/exampleSite
+        run: |
+          set -eux
+          printf -- '---\ntitle: Bad\n---\n\n{{< grades-reviews >}}\n' > content/bad.md
+          ! hugo 2> bad.log
+          cat bad.log
+          grep -F 'give a widget id' bad.log
+          rm content/bad.md
+      - name: The site default widget and loader = false
+        working-directory: hugo-grades-reviews/exampleSite
+        run: |
+          set -eux
+          printf -- '---\ntitle: Default\n---\n\n{{< grades-reviews >}}\n' > content/default.md
+          printf '\n[params.gradesReviews]\n  widget = "site_default"\n  loader = false\n' >> hugo.toml
+          hugo
+          grep -F 'data-grades-widget="saved" data-widget-id="site_default"' public/default/index.html
+          ! grep -F 'embed/widget.js' public/default/index.html
