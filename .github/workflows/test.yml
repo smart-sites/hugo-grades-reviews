@@ -39,7 +39,7 @@ jobs:
         run: |
           set -eux
           printf -- '---\ntitle: Bad\n---\n\n{{< grades-reviews >}}\n' > content/bad.md
-          ! hugo 2> bad.log
+          ! hugo > bad.log 2>&1
           cat bad.log
           grep -F 'give a widget id' bad.log
           rm content/bad.md
